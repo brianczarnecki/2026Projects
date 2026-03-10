@@ -1,0 +1,580 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8"/>
+<meta name="viewport" content="width=device-width, initial-scale=1"/>
+<title>Broker-Quality Market Comp Maps</title>
+<link rel="preconnect" href="https://unpkg.com">
+<link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" integrity="sha256-p4NxAoJBhIIN+hmNHrzRCf9tD/miZyoHS5obTRR9BMY=" crossorigin=""/>
+<style>
+  :root {
+    --navy:#0f2747;
+    --navy-2:#17385f;
+    --green:#6aa84f;
+    --text:#1e293b;
+    --muted:#64748b;
+    --line:#dbe3ee;
+    --bg:#f5f7fb;
+    --card:#ffffff;
+    --accent:#dfe9f5;
+  }
+  * { box-sizing:border-box; }
+  body {
+    margin:0;
+    font-family: Inter, Arial, Helvetica, sans-serif;
+    background: linear-gradient(180deg, #eef3f9 0%, #f8fafc 220px, #f5f7fb 100%);
+    color:var(--text);
+  }
+  .page {
+    max-width: 1400px;
+    margin: 0 auto;
+    padding: 28px 24px 56px;
+  }
+  .hero {
+    background: linear-gradient(135deg, var(--navy) 0%, var(--navy-2) 100%);
+    color:white;
+    border-radius: 24px;
+    padding: 28px 32px;
+    box-shadow: 0 18px 50px rgba(15,39,71,.18);
+    margin-bottom: 28px;
+  }
+  .hero h1 {
+    margin:0 0 8px;
+    font-size: 34px;
+    letter-spacing:-.02em;
+  }
+  .hero p {
+    margin:0;
+    color: rgba(255,255,255,.86);
+    max-width: 900px;
+    line-height:1.55;
+  }
+  .toolbar {
+    display:flex;
+    gap:12px;
+    flex-wrap:wrap;
+    margin-top:18px;
+  }
+  button, .chip {
+    border:none;
+    border-radius:999px;
+    padding:10px 16px;
+    font-weight:600;
+    font-size:14px;
+  }
+  button {
+    background:white;
+    color:var(--navy);
+    cursor:pointer;
+    box-shadow: 0 8px 18px rgba(0,0,0,.12);
+  }
+  .chip {
+    background:rgba(255,255,255,.12);
+    color:white;
+    border:1px solid rgba(255,255,255,.18);
+  }
+  .section {
+    margin-top: 28px;
+    background:var(--card);
+    border:1px solid #e8eef6;
+    border-radius: 24px;
+    overflow:hidden;
+    box-shadow: 0 8px 30px rgba(15,39,71,.06);
+  }
+  .section-head {
+    padding: 24px 26px 18px;
+    border-bottom:1px solid #edf2f7;
+    display:flex;
+    justify-content:space-between;
+    gap:18px;
+    align-items:flex-end;
+    flex-wrap:wrap;
+  }
+  .section-title-wrap h2 {
+    margin:0 0 6px;
+    font-size: 28px;
+    letter-spacing:-.02em;
+    color:var(--navy);
+  }
+  .section-title-wrap p {
+    margin:0;
+    color:var(--muted);
+    line-height:1.5;
+  }
+  .metrics {
+    display:grid;
+    grid-template-columns: repeat(3, minmax(140px, 1fr));
+    gap:12px;
+    min-width: 430px;
+  }
+  .metric {
+    background: linear-gradient(180deg, #f8fbff, #f2f6fb);
+    border:1px solid #e1e9f2;
+    border-radius:18px;
+    padding:14px 16px;
+  }
+  .metric .label {
+    color:var(--muted);
+    font-size:12px;
+    text-transform:uppercase;
+    letter-spacing:.08em;
+    margin-bottom:6px;
+  }
+  .metric .value {
+    color:var(--navy);
+    font-size:24px;
+    font-weight:800;
+  }
+  .content {
+    padding: 22px 22px 28px;
+  }
+  .map-card {
+    border:1px solid #e4ebf3;
+    border-radius:20px;
+    overflow:hidden;
+    background:#fbfdff;
+  }
+  .map-toolbar {
+    display:flex;
+    justify-content:space-between;
+    align-items:center;
+    padding:14px 16px;
+    border-bottom:1px solid #e9eff6;
+    background:linear-gradient(180deg, #fbfdff 0%, #f5f8fc 100%);
+    gap:12px;
+    flex-wrap:wrap;
+  }
+  .legend {
+    display:flex;
+    gap:10px;
+    flex-wrap:wrap;
+    font-size:13px;
+    color:var(--muted);
+  }
+  .legend span {
+    display:inline-flex;
+    align-items:center;
+    gap:8px;
+  }
+  .dot {
+    width:10px; height:10px; border-radius:50%;
+    display:inline-block;
+  }
+  .dot.lease { background:#1d4ed8; }
+  .dot.sublease { background:#16a34a; }
+  .dot.other { background:#f59e0b; }
+  .status {
+    font-size:13px;
+    color:var(--muted);
+    font-weight:600;
+  }
+  .map {
+    height: 560px;
+    width:100%;
+  }
+  .table-wrap {
+    margin-top:18px;
+    border:1px solid #e4ebf3;
+    border-radius:20px;
+    overflow:hidden;
+    background:white;
+  }
+  .table-toolbar {
+    display:flex;
+    justify-content:space-between;
+    gap:12px;
+    flex-wrap:wrap;
+    padding:14px 16px;
+    border-bottom:1px solid #edf2f7;
+    background:#fbfdff;
+  }
+  .search {
+    display:flex;
+    align-items:center;
+    gap:10px;
+    background:#f4f7fb;
+    border:1px solid #e3eaf3;
+    border-radius:999px;
+    padding:10px 14px;
+    min-width:280px;
+  }
+  .search input {
+    border:none;
+    background:transparent;
+    outline:none;
+    width:100%;
+    font-size:14px;
+    color:var(--text);
+  }
+  .table-scroll {
+    overflow:auto;
+  }
+  table {
+    width:100%;
+    border-collapse:separate;
+    border-spacing:0;
+    min-width:1100px;
+    font-size:14px;
+  }
+  thead th {
+    position:sticky;
+    top:0;
+    background:#f2f6fb;
+    color:var(--navy);
+    text-align:left;
+    font-weight:700;
+    padding:14px 14px;
+    border-bottom:1px solid #dfe7f1;
+    white-space:nowrap;
+  }
+  tbody td {
+    padding:13px 14px;
+    border-bottom:1px solid #edf2f7;
+    vertical-align:middle;
+    color:#334155;
+  }
+  tbody tr:hover td {
+    background:#fafcff;
+  }
+  .pill {
+    display:inline-block;
+    padding:6px 10px;
+    border-radius:999px;
+    font-weight:700;
+    font-size:12px;
+    white-space:nowrap;
+  }
+  .pill.no { background:#eaf7ef; color:#166534; }
+  .pill.yes { background:#eef4ff; color:#1d4ed8; }
+  .mini-link {
+    color:#1d4ed8;
+    text-decoration:none;
+    font-weight:600;
+  }
+  .mini-link:hover { text-decoration:underline; }
+  .note {
+    margin-top:12px;
+    color:var(--muted);
+    font-size:12px;
+  }
+  .leaflet-popup-content-wrapper {
+    border-radius:18px;
+    box-shadow: 0 18px 35px rgba(15,39,71,.16);
+  }
+  .popup h3 {
+    margin:0 0 8px;
+    color:var(--navy);
+    font-size:18px;
+  }
+  .popup .sub {
+    color:var(--muted);
+    margin-bottom:10px;
+    font-size:13px;
+  }
+  .popup-grid {
+    display:grid;
+    grid-template-columns: repeat(2, minmax(90px, 1fr));
+    gap:8px 12px;
+    font-size:13px;
+  }
+  .popup-grid div {
+    background:#f8fafc;
+    border-radius:10px;
+    padding:8px 10px;
+  }
+  .popup-grid .k {
+    display:block;
+    color:var(--muted);
+    font-size:11px;
+    text-transform:uppercase;
+    letter-spacing:.06em;
+    margin-bottom:3px;
+  }
+  .footer {
+    margin-top:20px;
+    color:var(--muted);
+    font-size:12px;
+    text-align:right;
+  }
+  @media print {
+    body { background:white; }
+    .page { max-width:none; padding:0; }
+    .hero, .section { box-shadow:none; }
+    .toolbar, .table-toolbar, .map-toolbar .status { display:none !important; }
+    .section { break-inside:avoid; page-break-inside:avoid; margin-bottom:24px; }
+    .map { height: 420px; }
+  }
+  @media (max-width: 980px) {
+    .metrics { min-width:100%; grid-template-columns: 1fr; }
+    .map { height:420px; }
+  }
+</style>
+</head>
+<body>
+<div class="page">
+  <section class="hero">
+    <div class="chip">Presentation-ready market comp package</div>
+    <h1>Interactive Market Comp Maps</h1>
+    <p>Broker-quality visualization of recent transaction comps for the O'Hare and Far West Loop industrial markets. Each section includes live geocoded map pins, polished data tables, and quick-read market metrics for presentation or client review.</p>
+    <div class="toolbar">
+      <button onclick="window.print()">Print / Save as PDF</button>
+      <button onclick="scrollToSection('ohare-section')">Jump to O'Hare</button>
+      <button onclick="scrollToSection('farwest-section')">Jump to Far West Loop</button>
+    </div>
+  </section>
+
+  <section class="section" id="ohare-section">
+    <div class="section-head">
+      <div class="section-title-wrap">
+        <h2>Recent O'Hare Market Comps</h2>
+        <p>Recent industrial lease transactions in the greater O'Hare / northwest suburban infill market.</p>
+      </div>
+      <div class="metrics">
+        <div class="metric"><div class="label">Comp Count</div><div class="value" id="oh-count"></div></div>
+        <div class="metric"><div class="label">Avg Starting Rent</div><div class="value" id="oh-rent"></div></div>
+        <div class="metric"><div class="label">Avg Transaction Size</div><div class="value" id="oh-sqft"></div></div>
+      </div>
+    </div>
+    <div class="content">
+      <div class="map-card">
+        <div class="map-toolbar">
+          <div class="legend">
+            <span><i class="dot lease"></i> New Lease</span>
+            <span><i class="dot sublease"></i> Sublease</span>
+            <span><i class="dot other"></i> Other Deal Type</span>
+          </div>
+          <div class="status" id="oh-status">Resolving property pins…</div>
+        </div>
+        <div id="ohare-map" class="map"></div>
+      </div>
+
+      <div class="table-wrap">
+        <div class="table-toolbar">
+          <strong>Comp Details</strong>
+          <label class="search">🔎 <input type="text" placeholder="Filter O'Hare comp table…" oninput="filterTable('ohare-table', this.value)"></label>
+        </div>
+        <div class="table-scroll">
+          <table id="ohare-table"></table>
+        </div>
+      </div>
+      <div class="note">Tip: click map pins for lease details and a direct Google Maps search link.</div>
+    </div>
+  </section>
+
+  <section class="section" id="farwest-section">
+    <div class="section-head">
+      <div class="section-title-wrap">
+        <h2>Recent Far West Loop Comps</h2>
+        <p>Recent industrial / flex lease transactions in the Far West Loop / Fulton Market corridor.</p>
+      </div>
+      <div class="metrics">
+        <div class="metric"><div class="label">Comp Count</div><div class="value" id="fw-count"></div></div>
+        <div class="metric"><div class="label">Avg Starting Rent</div><div class="value" id="fw-rent"></div></div>
+        <div class="metric"><div class="label">Avg Transaction Size</div><div class="value" id="fw-sqft"></div></div>
+      </div>
+    </div>
+    <div class="content">
+      <div class="map-card">
+        <div class="map-toolbar">
+          <div class="legend">
+            <span><i class="dot lease"></i> New Lease</span>
+            <span><i class="dot sublease"></i> Sublease</span>
+            <span><i class="dot other"></i> Other Deal Type</span>
+          </div>
+          <div class="status" id="fw-status">Resolving property pins…</div>
+        </div>
+        <div id="farwest-map" class="map"></div>
+      </div>
+
+      <div class="table-wrap">
+        <div class="table-toolbar">
+          <strong>Comp Details</strong>
+          <label class="search">🔎 <input type="text" placeholder="Filter Far West Loop comp table…" oninput="filterTable('farwest-table', this.value)"></label>
+        </div>
+        <div class="table-scroll">
+          <table id="farwest-table"></table>
+        </div>
+      </div>
+      <div class="note">Styled for client presentation, internal market updates, or quick PDF export.</div>
+    </div>
+  </section>
+
+  <div class="footer">Prepared from user-supplied comp sheets. Address pins are resolved dynamically when the file is opened with internet access.</div>
+</div>
+
+<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js" integrity="sha256-20nQCchB9co0qIjJZRGuk2/Z9VM+kNiyxNV1lvTlZBo=" crossorigin=""></script>
+<script>
+const ohareData = [{"Transaction Quarter": "2024 - Q4", "Street Address": "401-451 Frontier Way", "City": "Bensenville", "Expiration Date": "2027-11-30", "Tenant Name": "Nextech", "Space Type": "Industrial", "Execution Date": "2024-10-23", "Transaction SQFT": 15000, "Sublease": "No", "Transaction Type": "New Lease", "Starting Rent (USD) (per year)": 11, "Lease Type": "Modified Gross", "Rent Escalation Percent": "3.0% /1y", "Free Rent": "1.0 months", "Lease Term": "3 years,1 months", "Full Address": "401-451 Frontier Way, Bensenville, IL", "Market": "Recent O'Hare Market Comps"}, {"Transaction Quarter": "2024 - Q3", "Street Address": "885 Lively Boulevard", "City": "Wood Dale", "Expiration Date": "2028-01-31", "Tenant Name": "GN Group", "Space Type": "Industrial", "Execution Date": "2024-09-14", "Transaction SQFT": 10013, "Sublease": "No", "Transaction Type": "New Lease", "Starting Rent (USD) (per year)": 16.850000381469727, "Lease Type": "Net", "Rent Escalation Percent": "3.0% /1y", "Free Rent": "0.0 months", "Lease Term": "3 years,0 months", "Full Address": "885 Lively Boulevard, Wood Dale, IL", "Market": "Recent O'Hare Market Comps"}, {"Transaction Quarter": "2025 - Q3", "Street Address": "2555 United Lane", "City": "Elk Grove Village", "Expiration Date": "2030-11-30", "Tenant Name": "Rigali Packaging Products", "Space Type": "Industrial", "Execution Date": "2025-08-21", "Transaction SQFT": 16000, "Sublease": "No", "Transaction Type": "New Lease", "Starting Rent (USD) (per year)": 13.5, "Lease Type": "Modified Gross", "Rent Escalation Percent": "3.5% /1y", "Free Rent": "2.0 months", "Lease Term": "5 years,2 months", "Full Address": "2555 United Lane, Elk Grove Village, IL", "Market": "Recent O'Hare Market Comps"}, {"Transaction Quarter": "2025 - Q3", "Street Address": "1425 Tonne Road", "City": "Elk Grove Village", "Expiration Date": "2033-12-31", "Tenant Name": "Maid O'Mist", "Space Type": "Industrial", "Execution Date": "2025-09-24", "Transaction SQFT": 15300, "Sublease": "No", "Transaction Type": "New Lease", "Starting Rent (USD) (per year)": 12.5, "Lease Type": "Modified Gross", "Rent Escalation Percent": "3.5% /1y", "Free Rent": "0.0 months", "Lease Term": "8 years", "Full Address": "1425 Tonne Road, Elk Grove Village, IL", "Market": "Recent O'Hare Market Comps"}];
+const farwestData = [{"Transaction Quarter": "2024 - Q3", "Street Address": "1438-1442 West Fulton Street", "Expiration Date": "2027-09-14", "Tenant Name": "Bedrock Materials", "Space Type": "Industrial", "Execution Date": "2024-08-09", "Transaction SQFT": 7040, "Sublease": "No", "Transaction Type": "New Lease", "Starting Rent (USD) (per year)": 19, "Lease Type": "Net", "Rent Escalation Percent": "3.5% /1y", "Free Rent": "3.0 months", "Work Value (USD)": 0, "Work Type": null, "Lease Term": "3 years", "Full Address": "1438-1442 West Fulton Street, Chicago, IL", "Market": "Recent Far West Loop Comps"}, {"Transaction Quarter": "2024 - Q3", "Street Address": "1640 West Fulton Street", "Expiration Date": "2032-04-01", "Tenant Name": "CECO", "Space Type": "Industrial", "Execution Date": "2024-08-01", "Transaction SQFT": 12800, "Sublease": "No", "Transaction Type": "New Lease", "Starting Rent (USD) (per year)": 17.5, "Lease Type": "Net", "Rent Escalation Percent": "3.5% /1y", "Free Rent": "4.0 months", "Work Value (USD)": 5, "Work Type": "TI", "Lease Term": "7 years,4 months", "Full Address": "1640 West Fulton Street, Chicago, IL", "Market": "Recent Far West Loop Comps"}, {"Transaction Quarter": "2025 - Q3", "Street Address": "1612 West Fulton Street", "Expiration Date": "2030-10-31", "Tenant Name": "Serve Operating Co", "Space Type": "Industrial", "Execution Date": "2025-09-15", "Transaction SQFT": 14500, "Sublease": "No", "Transaction Type": "New Lease", "Starting Rent (USD) (per year)": 17, "Lease Type": "Net", "Rent Escalation Percent": "3.75% /1y", "Free Rent": "2.0 months", "Work Value (USD)": null, "Work Type": null, "Lease Term": "5 years,2 months", "Full Address": "1612 West Fulton Street, Chicago, IL", "Market": "Recent Far West Loop Comps"}];
+const summary = {"ohare": {"count": 4, "avg_rent": 13.46, "avg_sqft": 14078, "largest_sqft": 16000}, "farwest": {"count": 3, "avg_rent": 17.83, "avg_sqft": 11447, "largest_sqft": 14500}};
+
+function money(v) {
+  if (v === null || v === undefined || v === "") return "—";
+  return new Intl.NumberFormat('en-US', {style:'currency', currency:'USD', maximumFractionDigits:2}).format(Number(v));
+}
+function num(v) {
+  if (v === null || v === undefined || v === "") return "—";
+  return new Intl.NumberFormat('en-US').format(Number(v));
+}
+function pretty(v) {
+  if (v === null || v === undefined || v === "") return "—";
+  if (/^\d{4}-\d{2}-\d{2}$/.test(String(v))) {
+    const d = new Date(v + 'T00:00:00');
+    return d.toLocaleDateString('en-US', {month:'short', day:'numeric', year:'numeric'});
+  }
+  if (typeof v === 'number') return Number.isInteger(v) ? num(v) : v.toFixed(2);
+  return String(v);
+}
+function markerColor(item) {
+  const t=(item['Transaction Type']||'').toLowerCase();
+  const s=(item['Sublease']||'').toLowerCase();
+  if (s === 'yes' || t.includes('sublease')) return 'green';
+  if (t.includes('new lease')) return 'blue';
+  return 'orange';
+}
+function iconFor(color) {
+  return new L.Icon({
+    iconUrl: {
+      blue:'https://raw.githubusercontent.com/pointhi/leaflet-color-markers/master/img/marker-icon-blue.png',
+      green:'https://raw.githubusercontent.com/pointhi/leaflet-color-markers/master/img/marker-icon-green.png',
+      orange:'https://raw.githubusercontent.com/pointhi/leaflet-color-markers/master/img/marker-icon-orange.png'
+    }[color],
+    shadowUrl: 'https://unpkg.com/leaflet@1.9.4/dist/images/marker-shadow.png',
+    iconSize: [25, 41],
+    iconAnchor: [12, 41],
+    popupAnchor: [1, -34],
+    shadowSize: [41, 41]
+  });
+}
+function popupHtml(item) {
+  const address = item['Full Address'];
+  const gmaps = 'https://www.google.com/maps/search/?api=1&query=' + encodeURIComponent(address);
+  return `
+    <div class="popup">
+      <h3>${item['Street Address'] || 'Comp Location'}</h3>
+      <div class="sub">${item['City'] ? item['City'] + ', IL' : 'Chicago, IL'} • ${item['Tenant Name'] || 'Tenant N/A'}</div>
+      <div class="popup-grid">
+        <div><span class="k">SF</span>${pretty(item['Transaction SQFT'])}</div>
+        <div><span class="k">Start Rent</span>${money(item['Starting Rent (USD) (per year)'])}/yr</div>
+        <div><span class="k">Lease Type</span>${pretty(item['Lease Type'])}</div>
+        <div><span class="k">Term</span>${pretty(item['Lease Term'])}</div>
+        <div><span class="k">Execution</span>${pretty(item['Execution Date'])}</div>
+        <div><span class="k">Free Rent</span>${pretty(item['Free Rent'])}</div>
+      </div>
+      <div style="margin-top:12px"><a class="mini-link" href="${gmaps}" target="_blank" rel="noopener">Open in Google Maps</a></div>
+    </div>`;
+}
+function initMetrics() {
+  document.getElementById('oh-count').textContent = summary.ohare.count;
+  document.getElementById('oh-rent').textContent = money(summary.ohare.avg_rent);
+  document.getElementById('oh-sqft').textContent = num(summary.ohare.avg_sqft) + ' SF';
+  document.getElementById('fw-count').textContent = summary.farwest.count;
+  document.getElementById('fw-rent').textContent = money(summary.farwest.avg_rent);
+  document.getElementById('fw-sqft').textContent = num(summary.farwest.avg_sqft) + ' SF';
+}
+function buildTable(tableId, rows) {
+  const table = document.getElementById(tableId);
+  if (!rows.length) return;
+  const headers = Object.keys(rows[0]).filter(h => h !== 'Market' && h !== 'Full Address');
+  const thead = document.createElement('thead');
+  const tbody = document.createElement('tbody');
+  const hr = document.createElement('tr');
+  headers.forEach(h => {
+    const th = document.createElement('th');
+    th.textContent = h;
+    hr.appendChild(th);
+  });
+  const mapsTh = document.createElement('th');
+  mapsTh.textContent = 'Map';
+  hr.appendChild(mapsTh);
+  thead.appendChild(hr);
+
+  rows.forEach(row => {
+    const tr = document.createElement('tr');
+    headers.forEach(h => {
+      const td = document.createElement('td');
+      const val = row[h];
+      if (h === 'Sublease') {
+        td.innerHTML = `<span class="pill ${String(val).toLowerCase()==='yes' ? 'yes':'no'}">${pretty(val)}</span>`;
+      } else if (h === 'Starting Rent (USD) (per year)' || h === 'Work Value (USD)') {
+        td.textContent = money(val);
+      } else if (h === 'Transaction SQFT') {
+        td.textContent = num(val);
+      } else {
+        td.textContent = pretty(val);
+      }
+      tr.appendChild(td);
+    });
+    const tdLink = document.createElement('td');
+    const a = document.createElement('a');
+    a.className = 'mini-link';
+    a.target = '_blank';
+    a.rel = 'noopener';
+    a.href = 'https://www.google.com/maps/search/?api=1&query=' + encodeURIComponent(row['Full Address']);
+    a.textContent = 'View';
+    tdLink.appendChild(a);
+    tr.appendChild(tdLink);
+    tbody.appendChild(tr);
+  });
+  table.appendChild(thead);
+  table.appendChild(tbody);
+}
+function filterTable(tableId, query) {
+  const q = query.toLowerCase().trim();
+  document.querySelectorAll(`#${tableId} tbody tr`).forEach(tr => {
+    const text = tr.innerText.toLowerCase();
+    tr.style.display = !q || text.includes(q) ? '' : 'none';
+  });
+}
+async function geocodeAddress(address) {
+  const url = 'https://nominatim.openstreetmap.org/search?format=jsonv2&limit=1&q=' + encodeURIComponent(address);
+  const resp = await fetch(url, { headers: { 'Accept': 'application/json' } });
+  const data = await resp.json();
+  if (data && data.length) {
+    return [parseFloat(data[0].lat), parseFloat(data[0].lon)];
+  }
+  return null;
+}
+async function buildMap(mapId, statusId, rows, defaultCenter) {
+  const map = L.map(mapId, { zoomControl:true }).setView(defaultCenter, 11);
+  L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
+    maxZoom: 19,
+    attribution: '&copy; OpenStreetMap contributors'
+  }).addTo(map);
+
+  const bounds = [];
+  let resolved = 0;
+  const status = document.getElementById(statusId);
+  for (let i=0; i<rows.length; i++) {
+    const row = rows[i];
+    status.textContent = `Resolving property pins… ${i+1} / ${rows.length}`;
+    try {
+      const coords = await geocodeAddress(row['Full Address']);
+      if (coords) {
+        const m = L.marker(coords, {icon: iconFor(markerColor(row))}).addTo(map);
+        m.bindPopup(popupHtml(row), {maxWidth: 340});
+        bounds.push(coords);
+        resolved++;
+      }
+    } catch (e) {
+      console.error('Geocode error for', row['Full Address'], e);
+    }
+    await new Promise(r => setTimeout(r, 900));
+  }
+  if (bounds.length) {
+    map.fitBounds(bounds, {padding:[35,35]});
+  }
+  status.textContent = resolved ? `Mapped ${resolved} of ${rows.length} comps` : 'No pins resolved. Open while connected to the internet.';
+}
+function scrollToSection(id) {
+  document.getElementById(id).scrollIntoView({behavior:'smooth', block:'start'});
+}
+
+initMetrics();
+buildTable('ohare-table', ohareData);
+buildTable('farwest-table', farwestData);
+buildMap('ohare-map', 'oh-status', ohareData, [41.98, -87.90]);
+buildMap('farwest-map', 'fw-status', farwestData, [41.886, -87.667]);
+</script>
+</body>
+</html>
